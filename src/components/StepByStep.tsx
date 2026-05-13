@@ -1,41 +1,41 @@
 import { motion } from 'motion/react';
-import { Camera, Cpu, Layers, CheckCircle2, Search, ArrowRight } from 'lucide-react';
+import { Camera, Cpu, Layers, CheckCircle2, Search, ArrowRight, Database, Zap } from 'lucide-react';
 import { useState } from 'react';
 
 const steps = [
   {
     title: "Input Processing",
     icon: Camera,
-    description: "The AI sees the world as a grid of numbers (pixels). Each color is converted into a numeric value between 0 and 255.",
-    details: "Just like how we see colors, the computer 'reads' the intensity of Red, Green, and Blue for every single dot in the image.",
+    description: "The AI sees the world as a grid of numbers (pixels) or a sequence of tokens. Each input is converted into a high-dimensional vector.",
+    details: "This is the 'Pre-fill' phase. The model processes the entire prompt at once, which is a compute-intensive task for the GPU's cores.",
     color: "indigo"
   },
   {
-    title: "Feature Extraction",
-    icon: Search,
-    description: "The first layers act like detectives looking for simple patterns: edges, curves, and textures.",
-    details: "Weights and Biases act as filters. One filter might only care about vertical lines, while another looks for circles.",
-    color: "pink"
+    title: "KV Caching (The Notes)",
+    icon: Database,
+    description: "Instead of re-reading everything for every new word, the AI saves 'notes' (Key-Value pairs) of what it has already processed.",
+    details: "This optimization is critical. Without it, generating a 100-token response would take 100x longer! It turns a redundant task into an efficient one.",
+    color: "amber"
   },
   {
     title: "Neural Layers",
     icon: Layers,
-    description: "As data flows deeper, features combine. Curves become eyes, edges become whiskers.",
-    details: "This is the 'Forward Pass'. Each layer passes its findings to the next, getting more abstract and complex.",
+    description: "Data flows through layers of Attention and MLPs. The Attention mechanism uses the KV Cache to 'remember' the context.",
+    details: "This is the 'Decoding' phase. It's memory-bound because we are constantly moving those 'notes' (KV caches) from slow memory to the fast GPU cores.",
+    color: "pink"
+  },
+  {
+    title: "Activation & Sampling",
+    icon: Zap,
+    description: "The AI calculates logits and applies Temperature, Top-K, and Top-P (Nucleus) sampling to pick the next token.",
+    details: "Nucleus sampling (Top-P) dynamically picks the smallest set of words that together make up a probability threshold, ensuring both variety and sense.",
     color: "purple"
   },
   {
-    title: "Activation",
-    icon: Cpu,
-    description: "Neurons decide whether to fire based on the 'Activation Function' (like ReLU).",
-    details: "It's like a gatekeeper saying: 'Is this information important enough to pass on? If not, shut it down!'",
-    color: "blue"
-  },
-  {
-    title: "Final Output",
+    title: "Autoregressive Loop",
     icon: CheckCircle2,
-    description: "The final layer calculates probabilities for different categories. The highest one wins!",
-    details: "The result isn't just 'Cat'. It's 'I am 98% sure this is a Cat based on all the clues I gathered.'",
+    description: "The chosen token is appended to the input, and the loop repeats until the 'End of Sentence' token is reached.",
+    details: "Each step only processes ONE new token while reusing the KV Cache from all previous steps. This is how modern LLMs stay fast.",
     color: "emerald"
   }
 ];
@@ -47,8 +47,8 @@ export const StepByStep = () => {
     <section id="breakdown" className="py-24 px-6 bg-zinc-900/50">
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">The Journey of a Prediction</h2>
-          <p className="text-zinc-400">Follow the path an image takes through the brain of an AI.</p>
+          <h2 className="text-3xl md:text-4xl font-bold mb-4">The Mechanics of Modern Inference</h2>
+          <p className="text-zinc-400">Insights from Stanford CS336: How models generate tokens efficiently.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-12">
@@ -65,10 +65,10 @@ export const StepByStep = () => {
               }`}>
                 <step.icon size={20} />
               </div>
-              <span className={`text-[10px] font-bold uppercase tracking-tighter ${
+              <span className={`text-[10px] font-bold uppercase tracking-tighter text-center ${
                 activeStep === i ? 'text-indigo-400' : 'text-zinc-500'
               }`}>
-                Step {i + 1}
+                {step.title}
               </span>
               {i < steps.length - 1 && (
                 <div className="hidden md:block absolute -right-4 top-1/2 -translate-y-1/2 text-zinc-800">
@@ -94,13 +94,16 @@ export const StepByStep = () => {
                 </div>
                 
                 <div className="flex-1 space-y-4">
-                  <h3 className="text-2xl font-bold text-white">{steps[activeStep].title}</h3>
+                  <div className="flex items-center gap-3">
+                    <span className="px-2 py-1 bg-zinc-800 text-zinc-400 text-[10px] font-bold rounded">STEP {activeStep + 1}</span>
+                    <h3 className="text-2xl font-bold text-white">{steps[activeStep].title}</h3>
+                  </div>
                   <p className="text-lg text-zinc-300 leading-relaxed">
                     {steps[activeStep].description}
                   </p>
                   <div className="p-4 bg-black/20 rounded-xl border border-white/5">
                     <p className="text-sm text-zinc-400 italic">
-                      <span className="font-bold text-zinc-500 uppercase text-[10px] block mb-1">Deep Dive</span>
+                      <span className="font-bold text-zinc-500 uppercase text-[10px] block mb-1">Lecture Insight</span>
                       {steps[activeStep].details}
                     </p>
                   </div>
@@ -111,12 +114,13 @@ export const StepByStep = () => {
           
           {/* Animated Background Element */}
           <motion.div
+            key={`bg-${activeStep}`}
             animate={{ 
               scale: [1, 1.2, 1],
-              opacity: [0.1, 0.2, 0.1]
+              opacity: [0.05, 0.1, 0.05]
             }}
             transition={{ repeat: Infinity, duration: 4 }}
-            className={`absolute -bottom-24 -right-24 w-64 h-64 rounded-full blur-3xl bg-${steps[activeStep].color}-500`}
+            className={`absolute -bottom-24 -right-24 w-96 h-96 rounded-full blur-[100px] bg-${steps[activeStep].color}-500`}
           />
         </motion.div>
       </div>
